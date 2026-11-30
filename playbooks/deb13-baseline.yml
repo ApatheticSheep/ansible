@@ -1,7 +1,6 @@
 ---
 - name: Configure Debian 13 cloud-init template baseline
-  hosts: all
-  become: true
+  hosts: deb13
 
   vars:
     ray_pubkey: " ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC8rWEveR8gat8iC9WEF8kNmHeVo++gMvs2pk3c3tS5ufkfXt+2hADWFlIYRHtxETLGZYLLJGMw/xl6yhECtF/EidgMs26HEMsRGal1gCtdhhiY5Vq9vc1bxWPeOqX+qLtgtCerPGlLU1n1GY8MFFt+H3LsXnshtFziiWMBfy2q5pkTbSdgkqueUVzn/DxC4Fy0+7NwegJ/6gyHKOUc7uKKjAebvJ8o/MdrhOACx6+q9uIZCPQq9FGIA7fGQicIyKPd6i6vvluvAkhhoPU64+Wl/SoMJp+mqErI0hvZMwqujl6pLpMqPMBMoi1+1FaDWOhh9bSg5agET+tl2eycuq3V ray@ragnar"
@@ -86,6 +85,14 @@
         state: present
         key: "{{ ray_pubkey }}"
 
+    - name: Create sshd drop-in directory
+      file:
+        path: /etc/ssh/sshd_config.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
     - name: Disable SSH password authentication
       lineinfile:
         path: /etc/ssh/sshd_config.d/99-hardening.conf
@@ -113,6 +120,14 @@
         path: /etc/default/motd-news
         state: absent
 
+    - name: Create journald drop-in directory
+      file:
+        path: /etc/systemd/journald.conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
     - name: Configure journald retention
       copy:
         dest: /etc/systemd/journald.conf.d/99-retention.conf
@@ -128,11 +143,6 @@
         state: restarted
       when: journald_config.changed
 
-    - name: Ensure cloud-init is enabled
-      service:
-        name: cloud-init
-        enabled: true
-
     - name: Clean cloud-init state before template conversion
-      command: cloud-init clean
+      command: cloud-init clean --logs
       changed_when: true
