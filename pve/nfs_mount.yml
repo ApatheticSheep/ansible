@@ -1,0 +1,37 @@
+---
+- name: Configure NFS media mount on Proxmox nodes
+  hosts: pve
+  become: true
+  gather_facts: true
+
+  vars:
+    nfs_server: "rvnfs.lan.raiani.com"
+    nfs_export: "/srv/qbdata"
+    nfs_mount: "/mnt/qbdata"
+
+  tasks:
+    - name: Install NFS client utilities
+      ansible.builtin.apt:
+        name: nfs-common
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Create media mount point
+      ansible.builtin.file:
+        path: "{{ nfs_mount }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Mount NFS media export
+      ansible.builtin.mount:
+        src: "{{ nfs_server }}:{{ nfs_export }}"
+        path: "{{ nfs_mount }}"
+        fstype: nfs4
+        opts: "ro,vers=4.1,_netdev,nofail"
+        dump: "0"
+        passno: "0"
+        state: mounted
+

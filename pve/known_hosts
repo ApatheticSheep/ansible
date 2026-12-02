@@ -1,0 +1,27 @@
+# rvpve1.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+rvpve1.lan.raiani.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDgLvfEKcLA0GHY+U2hy6onWv8MCRUL8YjFceD8s7dEvyDh0q8ijSNygkdF2K4p3TYl8omgkhJEhR+djNBN55G0S6W2O79G8SIwSDnCK/j43J2OlvVRsSlhOptD+vACU+fNMZaL4U3OZcnKRNXRqHRXaPlSjtH4t3fODhl/Vh5srLdsgpe8L641uehzRF3xS/dzckzURQ5S8giBpT6YV4dBue3SFQJUQtdIdeqde99Wk+BJmid2BNM/QdGjitZTDrgLMWmUfQuwu5qcqAjsn8V69Nkjj1ULoAR8YWbP77TKVpr8HVsrsJJU8NbtKJ0jO4BKgV0YWw/TrOmNuZbH3wbEvPkrq2/Ol1AggyQa7nfooWdY/4+DpeDsKi6gdTNNv1DhaBOTxu4PrerbkCIqx41Vnb099NnyIhiF3GxqaFLoi4cAnF9Sa9Cr1NO0l5/7PvGHlha/TYukO+SCgN6tqWa0JCxlmHNC3ndb2ss6RjgrlS+prrPPgD3wYmF5HZJF3t8=
+# rvpve1.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+rvpve1.lan.raiani.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBHAjOeysDI7M2Ra0RO2MNC0q1qU47r+9zMLCgSIi3QkUTD+Juin1GmMlrFBZ2ksq+p82fx5DUIlK0ZhHnV1v+pU=
+# rvpve1.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+rvpve1.lan.raiani.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF18L/7q59wTt/n4tXjFB4n9KPmFpjtfVkCgj87GGk3u
+# rvpve1.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+# rvpve1.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+# rvpve1.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+# rvpve2.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+rvpve2.lan.raiani.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQC6NZYb7//38P4DOQ+yclPLWqr2yPTteuWCe9qIs9EUFuRbZAYH/06yjro7Vzcuk5aRRfctO/Az+DUYybDg/FYaGbvGBehG2TATYPFBWHtKsGzJNIIrflrNaKC1MSLhPix5spQdq+cTq80y0W3huzivlO2sg3cZUuSc8x2yikL/kj1LUi7s6hoxqXN3grfDxdAbFO/YE+eHqm/ikC/rLQlV2WMT1HYfJg//tchdIUEEk9lyhErc/RpGIKq16ZPZ3sKivG4hIVurVp+bQFTTuvhCQIBP2P99hq0+Gm5SW62/u0aD7sni0JKloPPhM4RfjY0d8GsdwGHg1J8riBrj1dyGBWC7uV1aLGfH6fi6OMfSsQjhW378A9JzV1aQ++WUYhxY/Flm68a09uUo995e14A1UlOrrkxk8UnhX2hjo/qfzMG5XbvSkgscVwssyT1T8s73bnHQnfJy8b9Pqd6log+FCOYzHuOa0prh5oUB7oY1FYDrisRj/EH4s8Bb1hSjMsk=
+# rvpve2.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+rvpve2.lan.raiani.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBDVYgBI42ofHs5wx2xmovjIllRahE8U/jjhLhbDdUvoSVJgPIseB8G/z107GPz1FwkqIgqkJlHX5w4nTwmfUpsY=
+# rvpve2.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+rvpve2.lan.raiani.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINkzIj4K2AWxsw7R1S1mHAvSob+5gZyXjiCDzfJRiCio
+# rvpve2.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+# rvpve2.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+# rvpve2.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+# rvpve3.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+rvpve3.lan.raiani.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDWZ6j/k/z8yKKPrzC0jG4WlLbCsZ9/Naxzl9w0n60IZbmLMV/5prr/YVYnjQ5phZaNMUuv8Q6SyMR4BNaIsPD9fMtmVZwzyy47jf1KvFo1EI7N5V3QTn32S1NJbyEw0lfuud89ToQeGkc52JY+CGyUqbjLZZ3Dsv1vdhahxXpRTA83SP2sIUDDA+BfaGFzpoSnPbED8FAngk79IhR3cQkvNeWNZjW6GAgcLIzEr7PBbuqYcYNAB84RLOxToLAmIjBtvgBzM63foBM4nYIIJwuHlCrsiNQh9zwot9XULbkCzG/sbqS1nPlccq0EJmOJb4dEtPuXcpZgdBxTERdklD/hoVEKP09xxO9zxsIw+wli44tKVbo/wiZSwJ+b4ICGYpJtI9GkDFwBnLZoKay/xOjlVAQTz8RRdSFZS3peTcoX73nF+6SEwoLPG6rhA1p2QIBl0WCbU3jaeJmLvykKbc7M726ou39JqDnPD5J2gG3vJslS0eohDO893FtuRYauLx8=
+# rvpve3.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+rvpve3.lan.raiani.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBNSnflLp/CMqgvxNeIHsLte/4OoQ+0ntQi+CR0bBiA6+tFc/BKBp141rbaiMVYckwxo5Ktclwgu9Xyd8bPnuBqQ=
+# rvpve3.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+rvpve3.lan.raiani.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINg5SzPpkDUakMWw6dYiX5AXYNKTfi9oFsV0EIay3sM4
+# rvpve3.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+# rvpve3.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+# rvpve3.lan.raiani.com:22 SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
