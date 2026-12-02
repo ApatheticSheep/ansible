@@ -1,0 +1,216 @@
+---
+# Play 1: Pre-flight checks and cluster preparation
+- name: Pre-flight Ceph Quincy to Reef checks
+  hosts: rvpve[0]
+  gather_facts: false
+  vars:
+    cephfs_name: "rvcephfs" # Update if your CephFS filesystem has a custom name
+  module_defaults:
+    group/ceph.automation.ceph_cli:
+      use_cephadm: false
+      keyring: /etc/pve/priv/ceph.client.admin.keyring
+  tasks:
+    - name: Check initial Ceph cluster health
+      ansible.builtin.command: ceph health
+      register: ceph_health_init
+      changed_when: false
+      failed_when: "'HEALTH_OK' not in ceph_health_init.stdout"
+
+    - name: Verify all OSDs are using BlueStore
+      ansible.builtin.command: ceph osd metadata --format json
+      register: osd_metadata
+      changed_when: false
+      failed_when: (osd_metadata.stdout | from_json | rejectattr('osd_objectstore', 'equalto', 'bluestore') | list | length) > 0
+
+    - name: Check monitor addresses for msgrv2
+      ansible.builtin.command: ceph mon dump --format json
+      register: mon_dump
+      changed_when: false
+
+    - name: Enable msgrv2 protocol on monitors if missing
+      ansible.builtin.command: ceph mon enable-msgr2
+      vars:
+        mons: "{{ (mon_dump.stdout | from_json).mons }}"
+        v2_count: "{{ mons | map(attribute='public_addrs.addrvec') | flatten | selectattr('type', 'equalto', 'v2') | list | length }}"
+      when: (v2_count | int) < (mons | length)
+      changed_when: true
+
+    - name: Set Ceph noout flag via ceph.automation
+      ceph.automation.ceph_osd_flag:
+        name: noout
+        state: present
+
+    - name: Query CephFS details via ceph.automation
+      ceph.automation.ceph_fs:
+        name: "{{ cephfs_name }}"
+        state: info
+      register: cephfs_info
+      failed_when: false
+
+    - name: Record original CephFS MDS settings
+      ansible.builtin.set_fact:
+        has_cephfs: "{{ cephfs_info.rc | default(0) == 0 and (cephfs_info.output is defined) }}"
+        orig_max_mds: "{{ (cephfs_info.output | from_json).mdsmap.max_mds | default(1) }}"
+        orig_standby_replay: "{{ (cephfs_info.output | from_json).mdsmap.flags_state.allow_standby_replay | default(false) }}"
+      when: cephfs_info is succeeded
+
+    - name: Disable standby_replay on CephFS
+      ansible.builtin.command: "ceph fs set {{ cephfs_name }} allow_standby_replay false"
+      when: has_cephfs | default(false)
+      changed_when: true
+
+    - name: Reduce CephFS max_mds to 1 via ceph.automation
+      ceph.automation.ceph_fs:
+        name: "{{ cephfs_name }}"
+        max_mds: 1
+        state: present
+      when: has_cephfs | default(false)
+
+    - name: Wait until CephFS has only 1 active MDS rank
+      ansible.builtin.shell: |
+        set -o pipefail
+        ceph fs status {{ cephfs_name }} --format json | jq '[.mdsmap[] | select(.state=="active")] | length'
+      args:
+        executable: /bin/bash
+      register: active_mds_count
+      until: active_mds_count.stdout | int == 1
+      retries: 20
+      delay: 6
+      changed_when: false
+      when: has_cephfs | default(false)
+
+
+# Play 2: Update APT repositories and upgrade packages on all nodes
+- name: Upgrade Ceph packages from Quincy to Reef across all nodes
+  hosts: rvpve
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Update Ceph APT repository from quincy to reef
+      ansible.builtin.replace:
+        path: /etc/apt/sources.list.d/ceph.list
+        regexp: '\bquincy\b'
+        replace: 'reef'
+
+    - name: Update APT cache and run full-upgrade
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: full
+        cache_valid_time: 60
+
+
+# Play 3: Rolling restart of MON, MGR, OSD, and MDS daemons (one node at a time)
+- name: Rolling restart of Ceph daemons
+  hosts: rvpve
+  become: true
+  gather_facts: false
+  serial: 1
+  tasks:
+    - name: Restart Ceph Monitor (MON)
+      ansible.builtin.systemd:
+        name: ceph-mon.target
+        state: restarted
+
+    - name: Wait for Monitor quorum to stabilize
+      ansible.builtin.pause:
+        seconds: 10
+
+    - name: Restart Ceph Manager (MGR)
+      ansible.builtin.systemd:
+        name: ceph-mgr.target
+        state: restarted
+
+    - name: Wait for Manager to become active
+      ansible.builtin.pause:
+        seconds: 10
+
+    - name: Restart Ceph OSDs
+      ansible.builtin.systemd:
+        name: ceph-osd.target
+        state: restarted
+
+    - name: Wait until all OSDs are up and all PGs are active+clean
+      ansible.builtin.shell: |
+        set -o pipefail
+        ceph health detail --format json
+      args:
+        executable: /bin/bash
+      register: cluster_health_json
+      until: >
+        (cluster_health_json.stdout | from_json).status == 'HEALTH_WARN' and
+        ((cluster_health_json.stdout | from_json).checks | dict2items | map(attribute='key') | list) == ['OSDMAP_FLAGS']
+      retries: 60
+      delay: 10
+      changed_when: false
+
+    - name: Restart Ceph MDS (if installed/active on this node)
+      ansible.builtin.systemd:
+        name: ceph-mds.target
+        state: restarted
+      ignore_errors: true
+
+    - name: Pause briefly for MDS failover/standby registration
+      ansible.builtin.pause:
+        seconds: 10
+
+
+# Play 4: Finalize Reef upgrade, restore CephFS settings, and unset noout
+- name: Finalize Ceph Reef upgrade
+  hosts: rvpve[0]
+  become: true
+  gather_facts: false
+  vars:
+    cephfs_name: "cephfs"
+  module_defaults:
+    group/ceph.automation.ceph_cli:
+      use_cephadm: false
+      keyring: /etc/pve/priv/ceph.client.admin.keyring
+  tasks:
+    - name: Verify all daemons are running Ceph Reef (18.2.x)
+      ansible.builtin.command: ceph versions --format json
+      register: ceph_versions_out
+      changed_when: false
+      failed_when: "'17.2.' in ceph_versions_out.stdout"
+
+    - name: Require Reef OSD release
+      ansible.builtin.command: ceph osd require-osd-release reef
+      changed_when: true
+
+    - name: Restore original CephFS max_mds via ceph.automation
+      ceph.automation.ceph_fs:
+        name: "{{ cephfs_name }}"
+        max_mds: "{{ hostvars[groups['rvpve'][0]]['orig_max_mds'] | int }}"
+        state: present
+      when: hostvars[groups['rvpve'][0]]['has_cephfs'] | default(false)
+
+    - name: Restore original CephFS allow_standby_replay setting
+      ansible.builtin.command: "ceph fs set {{ cephfs_name }} allow_standby_replay {{ hostvars[groups['rvpve'][0]]['orig_standby_replay'] | lower }}"
+      when: hostvars[groups['rvpve'][0]]['has_cephfs'] | default(false)
+      changed_when: true
+
+    - name: Unset Ceph noout flag via ceph.automation
+      ceph.automation.ceph_osd_flag:
+        name: noout
+        state: absent
+
+    - name: Wait for cluster to return to HEALTH_OK
+      ansible.builtin.command: ceph health
+      register: final_health
+      until: "'HEALTH_OK' in final_health.stdout"
+      retries: 30
+      delay: 5
+      changed_when: false
+
+    - name: Display final Ceph versions and status
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - ceph versions
+        - ceph -s
+      register: final_summary
+      changed_when: false
+
+    - name: Print final cluster status
+      ansible.builtin.debug:
+        msg: "{{ item.stdout_lines }}"
+      loop: "{{ final_summary.results }}"
+
