@@ -2,6 +2,7 @@
 # Play 1: Pre-flight checks and cluster preparation
 - name: Pre-flight Ceph Quincy to Reef checks
   hosts: rvpve[0]
+  become: true
   gather_facts: false
   vars:
     cephfs_name: "rvcephfs" # Update if your CephFS filesystem has a custom name
@@ -49,10 +50,10 @@
 
     - name: Record original CephFS MDS settings
       ansible.builtin.set_fact:
-        has_cephfs: "{{ cephfs_info.rc | default(0) == 0 and (cephfs_info.output is defined) }}"
+        has_cephfs: "{{ cephfs_info is succeeded and (cephfs_info.output is defined) }}"
         orig_max_mds: "{{ (cephfs_info.output | from_json).mdsmap.max_mds | default(1) }}"
         orig_standby_replay: "{{ (cephfs_info.output | from_json).mdsmap.flags_state.allow_standby_replay | default(false) }}"
-      when: cephfs_info is succeeded
+      when: cephfs_info is succeeded and (cephfs_info.output is defined)
 
     - name: Disable standby_replay on CephFS
       ansible.builtin.command: "ceph fs set {{ cephfs_name }} allow_standby_replay false"
@@ -67,13 +68,9 @@
       when: has_cephfs | default(false)
 
     - name: Wait until CephFS has only 1 active MDS rank
-      ansible.builtin.shell: |
-        set -o pipefail
-        ceph fs status {{ cephfs_name }} --format json | jq '[.mdsmap[] | select(.state=="active")] | length'
-      args:
-        executable: /bin/bash
-      register: active_mds_count
-      until: active_mds_count.stdout | int == 1
+      ansible.builtin.command: "ceph fs status {{ cephfs_name }} --format json"
+      register: cephfs_status
+      until: ((cephfs_status.stdout | from_json).mdsmap | selectattr('state', 'equalto', 'active') | list | length) == 1
       retries: 20
       delay: 6
       changed_when: false
@@ -99,8 +96,8 @@
         cache_valid_time: 60
 
 
-# Play 3: Rolling restart of MON, MGR, OSD, and MDS daemons (one node at a time)
-- name: Rolling restart of Ceph daemons
+# Play 3a: Rolling restart of Monitors (one node at a time)
+- name: Rolling restart of Ceph Monitors (MON)
   hosts: rvpve
   become: true
   gather_facts: false
@@ -111,47 +108,104 @@
         name: ceph-mon.target
         state: restarted
 
-    - name: Wait for Monitor quorum to stabilize
-      ansible.builtin.pause:
-        seconds: 10
+    - name: Wait for Monitor quorum and healthy status (ignoring noout)
+      ansible.builtin.command: ceph status --format json
+      register: mon_status
+      vars:
+        status_data: "{{ mon_status.stdout | from_json }}"
+        mon_count: "{{ status_data.monmap.mons | length }}"
+        quorum_count: "{{ status_data.quorum | length }}"
+        health_checks: "{{ status_data.health.checks.keys() | list }}"
+      until: (quorum_count | int) == (mon_count | int) and health_checks == ['OSDMAP_FLAGS']
+      retries: 30
+      delay: 5
+      changed_when: false
 
+
+# Play 3b: Verify all Monitors upgraded to Reef (min_mon_release 18)
+- name: Verify Monitor upgrade completion
+  hosts: rvpve[0]
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Verify min_mon_release is 18 (reef)
+      ansible.builtin.command: ceph mon dump --format json
+      register: mon_dump_post
+      changed_when: false
+      failed_when: ((mon_dump_post.stdout | from_json).min_mon_release | int) != 18
+
+
+# Play 3c: Rolling restart of Managers (one node at a time)
+- name: Rolling restart of Ceph Managers (MGR)
+  hosts: rvpve
+  become: true
+  gather_facts: false
+  serial: 1
+  tasks:
     - name: Restart Ceph Manager (MGR)
       ansible.builtin.systemd:
         name: ceph-mgr.target
         state: restarted
 
-    - name: Wait for Manager to become active
-      ansible.builtin.pause:
-        seconds: 10
+    - name: Wait for an active Manager and healthy status (ignoring noout)
+      ansible.builtin.command: ceph status --format json
+      register: mgr_status
+      vars:
+        status_data: "{{ mgr_status.stdout | from_json }}"
+        has_active_mgr: "{{ status_data.mgrmap.active_name | default('') | length > 0 }}"
+        health_checks: "{{ status_data.health.checks.keys() | list }}"
+      until: has_active_mgr and health_checks == ['OSDMAP_FLAGS']
+      retries: 30
+      delay: 5
+      changed_when: false
 
+
+# Play 3d: Rolling restart of OSDs (one node at a time)
+- name: Rolling restart of Ceph OSDs
+  hosts: rvpve
+  become: true
+  gather_facts: false
+  serial: 1
+  tasks:
     - name: Restart Ceph OSDs
       ansible.builtin.systemd:
         name: ceph-osd.target
         state: restarted
 
     - name: Wait until all OSDs are up and all PGs are active+clean
-      ansible.builtin.shell: |
-        set -o pipefail
-        ceph health detail --format json
-      args:
-        executable: /bin/bash
-      register: cluster_health_json
-      until: >
-        (cluster_health_json.stdout | from_json).status == 'HEALTH_WARN' and
-        ((cluster_health_json.stdout | from_json).checks | dict2items | map(attribute='key') | list) == ['OSDMAP_FLAGS']
+      ansible.builtin.command: ceph health detail --format json
+      register: osd_health
+      vars:
+        health_data: "{{ osd_health.stdout | from_json }}"
+        health_checks: "{{ health_data.checks.keys() | list }}"
+      until: health_data.status == 'HEALTH_WARN' and health_checks == ['OSDMAP_FLAGS']
       retries: 60
       delay: 10
       changed_when: false
 
-    - name: Restart Ceph MDS (if installed/active on this node)
+
+# Play 3e: Rolling restart of CephFS MDS (one node at a time)
+- name: Rolling restart of CephFS Metadata Servers (MDS)
+  hosts: rvpve
+  become: true
+  gather_facts: false
+  serial: 1
+  tasks:
+    - name: Restart Ceph MDS (if installed on this node)
       ansible.builtin.systemd:
         name: ceph-mds.target
         state: restarted
       ignore_errors: true
 
-    - name: Pause briefly for MDS failover/standby registration
-      ansible.builtin.pause:
-        seconds: 10
+    - name: Wait for CephFS MDS to stabilize (ignoring noout)
+      ansible.builtin.command: ceph health detail --format json
+      register: mds_health
+      vars:
+        health_checks: "{{ (mds_health.stdout | from_json).checks.keys() | list }}"
+      until: health_checks == ['OSDMAP_FLAGS']
+      retries: 30
+      delay: 5
+      changed_when: false
 
 
 # Play 4: Finalize Reef upgrade, restore CephFS settings, and unset noout
